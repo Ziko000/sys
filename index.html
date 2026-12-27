@@ -1,0 +1,41 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>شركة الربيع EL RABI3</title>
+<style>
+:root{--n:#071f5c;--o:#ec6f23}*{box-sizing:border-box}body{margin:0;font:16px Tahoma,sans-serif;background:#f3f5fa;color:var(--n)}
+header{background:var(--n);color:#fff;display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:6px solid var(--o);flex-wrap:wrap}header img{width:56px;border-radius:50%}header b{flex:1;font-size:20px}
+main{max-width:900px;margin:auto;padding:16px}input,select,button{font:inherit;padding:10px;border:1px solid #b9c2da;border-radius:6px;max-width:100%}
+button{background:var(--o);color:#fff;border:0;cursor:pointer}form{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.t{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px;border-bottom:1px solid #dde2ef;text-align:right}[hidden]{display:none!important}#print{display:none}
+@media print{header,main{display:none}#print{display:block;color:#000}}
+</style>
+<header><img src="logo.jpg" alt="لوجو الربيع"><b>شركة الربيع EL RABI3</b><nav id="nav" hidden><button data-v="sale">فاتورة بيع</button> <button data-v="stock">المخزن</button> <button data-v="inv">الفواتير</button></nav></header>
+<main><p><b>نسخة تجريبية:</b> البيانات بتتحفظ في المتصفح ده بس. متدخليش بيانات حقيقية.</p>
+<form id="login" hidden></form>
+<section id="sale" hidden><p id="today"></p><form id="add"><select id="prod" required></select><input id="qty" type="number" min="1" value="1" required aria-label="الكمية"><button>أضف للفاتورة</button></form><div class="t"><table id="cart"></table></div><form id="save"><input id="cust" placeholder="اسم العميل (اختياري)"><button>احفظ الفاتورة</button></form></section>
+<section id="stock" hidden><form id="pf"><input id="name" placeholder="اسم الصنف" required><input id="price" type="number" min="0" step="0.01" placeholder="سعر البيع" required><input id="st" type="number" min="0" placeholder="الكمية" required><button>احفظ الصنف</button></form><div class="t"><table id="plist"></table></div></section>
+<section id="inv" hidden><div class="t"><table id="ilist"></table></div></section>
+</main><div id="print"></div>
+<script>
+const $=id=>document.getElementById(id),m=v=>(v/100).toFixed(2)+' ج.م',esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let D,cart=[],edit=null,view='sale';
+async function call(u,b={}){
+const db=JSON.parse(localStorage.getItem('rabi3demo')||'{"products":[],"invoices":[]}'),fail=t=>{alert(t);throw Error(t)},now=new Date().toLocaleDateString('en-CA');
+if(u=='product'){const name=b.name.trim();if(!name)fail('اكتب اسم الصنف');if(db.products.some(p=>p.name==name&&p.id!=b.id))fail('الصنف موجود بالفعل');if(![b.price,b.stock].every(n=>Number.isInteger(n)&&n>=0))fail('قيمة غير صحيحة');const p=db.products.find(p=>p.id==b.id);p?Object.assign(p,{name,price:b.price,stock:b.stock}):db.products.push({id:db.products.length+1,name,price:b.price,stock:b.stock})}
+if(u=='sale'){if(!b.items.length)fail('الفاتورة فاضية');const lines=b.items.map(i=>{const p=db.products.find(p=>p.id==i.id);if(!p||p.stock<i.qty)fail('الكمية غير متاحة في المخزن');p.stock-=i.qty;return{name:p.name,qty:i.qty,price:p.price}});db.invoices.unshift({id:db.invoices.length+1,customer:b.customer.trim(),date:now,total:lines.reduce((a,l)=>a+l.qty*l.price,0),lines})}
+if(u!='data'){localStorage.setItem('rabi3demo',JSON.stringify(db));return{id:db.invoices.length}}
+const t=db.invoices.filter(i=>i.date==now);db.today={t:t.reduce((a,i)=>a+i.total,0),n:t.length};return db}
+function show(v){view=v;for(const i of ['login','sale','stock','inv'])$(i).hidden=i!=v;$('nav').hidden=v=='login'}
+const row=c=>'<tr>'+c.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+function drawCart(){$('cart').innerHTML=cart.map((c,i)=>row([esc(c.name),c.qty,m(c.qty*c.price),`<button onclick="cart.splice(${i},1);drawCart()">حذف</button>`])).join('')+row(['<b>الإجمالي</b>','','<b>'+m(cart.reduce((a,c)=>a+c.qty*c.price,0))+'</b>',''])}
+async function load(){D=await call('data');$('today').textContent=`مبيعات النهارده: ${m(D.today.t)} (${D.today.n} فاتورة)`;
+$('prod').innerHTML=D.products.map(p=>`<option value="${p.id}">${esc(p.name)} (متاح ${p.stock})</option>`).join('');
+$('plist').innerHTML=D.products.map((p,i)=>row([esc(p.name),m(p.price),p.stock,`<button onclick="pick(${i})">تعديل</button>`])).join('')||row(['ضيف أول صنف من الخانات اللي فوق']);
+$('ilist').innerHTML=D.invoices.map((v,i)=>row([v.id,esc(v.customer||'عميل نقدي'),v.date,m(v.total),`<button onclick="prt(${i})">طباعة</button>`])).join('')||row(['لسه مفيش فواتير']);drawCart()}
+function pick(i){const p=D.products[i];edit=p.id;$('name').value=p.name;$('price').value=p.price/100;$('st').value=p.stock}
+function prt(i){const v=D.invoices[i];$('print').innerHTML=`<h2>شركة الربيع EL RABI3</h2><p>فاتورة رقم ${v.id} بتاريخ ${v.date}<br>العميل: ${esc(v.customer||'عميل نقدي')}</p><table>${row(['الصنف','الكمية','السعر','القيمة'])}${v.lines.map(l=>row([esc(l.name),l.qty,m(l.price),m(l.qty*l.price)])).join('')}</table><h3>الإجمالي: ${m(v.total)}</h3>`;print()}
+const on=(id,f)=>$(id).onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await f()}finally{b.disabled=false}};
+load().then(()=>show('sale'));
+on('add',async()=>{const p=D.products.find(p=>p.id==$('prod').value),q=+$('qty').value,old=cart.find(c=>c.id==p.id);if(q+(old?old.qty:0)>p.stock)return alert('الكمية غير متاحة');old?old.qty+=q:cart.push({id:p.id,name:p.name,price:p.price,qty:q});drawCart()});
+on('save',async()=>{const r=await call('sale',{customer:$('cust').value,items:cart});cart=[];$('cust').value='';await load();alert('اتحفظت الفاتورة رقم '+r.id)});
+on('pf',async()=>{await call('product',{id:edit,name:$('name').value,price:Math.round($('price').value*100),stock:+$('st').value});edit=null;$('pf').reset();await load()});
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
+</script></html>
